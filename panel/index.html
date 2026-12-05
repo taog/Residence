@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Panel wejść – Residence</title>
+<style>
+:root{--bg:#14161a;--pn:#1d2026;--ln:#2c3038;--tx:#e9e6df;--mu:#9aa0a8;--acc:#d9a35b;--ok:#4cc38a;--bad:#e5483a}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:1280px;margin:0 auto;padding:16px}
+h1{font-size:16px;letter-spacing:.05em;text-transform:uppercase;color:var(--acc);margin:0}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.top .sp{flex:1}
+button{background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer}
+button.pri{background:var(--acc);color:#14161a;border:0;font-weight:600}
+input{background:var(--bg);border:1px solid var(--ln);color:var(--tx);border-radius:8px;padding:9px 11px;font:inherit}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.login form{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:26px;width:100%;max-width:340px}
+.login input,.login button{width:100%;box-sizing:border-box;margin-top:10px}
+#le{color:var(--bad);font-size:13px;min-height:18px;margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px}
+.card b{display:block;font-size:22px;margin-top:4px}.card span{color:var(--mu);font-size:12px}
+.tbl{overflow:auto;background:var(--pn);border:1px solid var(--ln);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:left;white-space:nowrap;vertical-align:top}
+th{color:var(--mu);font-weight:500;position:sticky;top:0;background:var(--pn);font-size:12px}
+tr:hover td{background:#22262d}
+td.rooms{white-space:normal;min-width:180px;color:var(--mu)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;box-shadow:0 0 6px var(--ok)}
+.mu{color:var(--mu)}.geo{color:var(--mu);font-size:12px;display:block}
+h2{font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);margin:22px 0 8px}
+.hide{display:none}
+</style></head>
+<body>
+<div class="login" id="L"><form id="lf"><h1>Panel wejść</h1><p class="mu" style="font-size:13px;margin:4px 0 0">Residence Millwork 3D – kto i kiedy otwierał stronę.</p>
+<input id="pw" type="password" placeholder="Hasło" autocomplete="current-password" autofocus><button class="pri" id="lb">Otwórz panel</button><div id="le"></div></form></div>
+
+<div class="w hide" id="A">
+  <div class="top"><h1>Residence – wejścia</h1><span class="mu" id="upd"></span><span class="sp"></span>
+    <input id="q" placeholder="Szukaj (IP, imię, urządzenie…)" style="min-width:220px">
+    <button id="geo">Pokaż lokalizacje IP</button><button id="rf">Odśwież</button><button id="lo">Wyloguj</button></div>
+  <div class="cards" id="C"></div>
+  <div class="tbl"><table><thead><tr><th>Data</th><th>Wejście</th><th>Ostatnio aktywny</th><th>Czas aktywny</th><th>Czas sesji</th><th>Kto</th><th>IP / lokalizacja</th><th>Urządzenie</th><th>System / przeglądarka</th><th>Ekran</th><th>Strefa czasowa</th><th>Oglądane pomieszczenia</th></tr></thead><tbody id="T"></tbody></table></div>
+  <h2>Nieudane próby hasła</h2>
+  <div class="tbl"><table><thead><tr><th>Data</th><th>Godzina</th><th>IP / lokalizacja</th><th>System / przeglądarka</th></tr></thead><tbody id="F"></tbody></table></div>
+  <p class="mu" style="font-size:12px;margin-top:14px">Czasy w strefie New York. Czas aktywny = tylko gdy karta była na ekranie. Sesja = jedna karta przeglądarki (zmiana pomieszczenia jej nie przerywa). IP podaje serwer bazy; lokalizacja IP jest przybliżona (miasto/operator).</p>
+</div>
+
+<script>
+const URL_='https://lfmfdjentfbpmbtxcvkf.supabase.co', KEY='sb_publishable_KTE-ZBlLY5_5sDOkpdiHaw_a8jS5LmJ', PROJ='residence', TZ='America/New_York';
+const $=id=>document.getElementById(id);
+let PW='', rows=[], fails=[], geo={}; try{geo=JSON.parse(localStorage.getItem('res_geo')||'{}')}catch(e){}
+async function rpc(fn,args){const r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify(args)});
+  if(!r.ok){const t=await r.text();throw new Error(t.includes('denied')?'denied':t)}return r.json();}
+const fD=d=>new Date(d).toLocaleDateString('pl-PL',{timeZone:TZ,weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+const fT=d=>new Date(d).toLocaleTimeString('pl-PL',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const dur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h} h ${m} min`:m?`${m} min ${x} s`:`${x} s`};
+function osb(ua){ua=ua||'';const os=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac OS X|Macintosh/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'?';
+  const br=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'?';return os+' · '+br;}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const g=ip=>{const x=geo[ip];return x?`<span class="geo">${esc([x.city,x.region,x.country].filter(Boolean).join(', '))}${x.org?' · '+esc(x.org):''}</span>`:''};
+function render(){
+  const q=$('q').value.trim().toLowerCase(), now=Date.now();
+  const R=rows.filter(r=>!q||[r.ip,r.name,r.device,r.ua,(r.rooms||[]).join(' '),geo[r.ip]&&geo[r.ip].city].join(' ').toLowerCase().includes(q));
+  const day=86400e3, today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+  const tod=rows.filter(r=>new Date(r.started_at).toLocaleDateString('en-CA',{timeZone:TZ})===today).length;
+  const wk=rows.filter(r=>now-new Date(r.started_at)<7*day).length, on=rows.filter(r=>now-new Date(r.last_seen)<120e3).length;
+  const ips=new Set(rows.map(r=>r.ip).filter(Boolean)).size, tot=rows.reduce((a,r)=>a+(r.active_s||0),0);
+  $('C').innerHTML=[['Teraz na stronie',on],['Wejścia dziś',tod],['Wejścia – 7 dni',wk],['Wszystkie wejścia',rows.length],['Różne adresy IP',ips],['Łączny czas aktywny',dur(tot)],['Nieudane hasła',fails.length]].map(([a,b])=>`<div class="card"><span>${a}</span><b>${b}</b></div>`).join('');
+  $('T').innerHTML=R.map(r=>{const live=now-new Date(r.last_seen)<120e3;return `<tr><td>${live?'<span class="dot" title="teraz na stronie"></span>':''}${fD(r.started_at)}</td><td>${fT(r.started_at)}</td><td>${fT(r.last_seen)}</td><td>${dur(r.active_s)}</td><td>${dur((new Date(r.last_seen)-new Date(r.started_at))/1000)}</td>
+    <td>${esc(r.name)||'<span class="mu">–</span>'}</td><td>${esc(r.ip)||'<span class="mu">?</span>'}${g(r.ip)}</td><td>${esc(r.device)}</td><td>${esc(osb(r.ua))}</td><td>${esc(r.screen)}</td><td>${esc(r.tz)}</td><td class="rooms">${esc((r.rooms||[]).join(', '))}</td></tr>`}).join('')||'<tr><td colspan="12" class="mu">Brak wejść.</td></tr>';
+  $('F').innerHTML=fails.map(f=>`<tr><td>${fD(f.at)}</td><td>${fT(f.at)}</td><td>${esc(f.ip)}${g(f.ip)}</td><td>${esc(osb(f.ua))}</td></tr>`).join('')||'<tr><td colspan="4" class="mu">Brak.</td></tr>';
+  $('upd').textContent='aktualizacja '+fT(Date.now());
+}
+async function load(){ [rows,fails]=await Promise.all([rpc('visits_admin',{p_pw:PW,p_project:PROJ,p_limit:2000}),rpc('visit_fails_admin',{p_pw:PW,p_project:PROJ,p_limit:500})]); render(); }
+async function locate(){ const ips=[...new Set([...rows,...fails].map(r=>r.ip).filter(ip=>ip&&!geo[ip]))]; $('geo').textContent='Szukam… 0/'+ips.length; let i=0;
+  for(const ip of ips){ try{const r=await fetch('https://ipwho.is/'+encodeURIComponent(ip));const j=await r.json(); if(j&&j.success!==false) geo[ip]={city:j.city,region:j.region,country:j.country,org:j.connection&&(j.connection.isp||j.connection.org)}; }catch(e){}
+    $('geo').textContent='Szukam… '+(++i)+'/'+ips.length; }
+  try{localStorage.setItem('res_geo',JSON.stringify(geo))}catch(e){} $('geo').textContent='Pokaż lokalizacje IP'; render(); }
+async function login(pw){ PW=pw; await load(); try{sessionStorage.setItem('res_admin',pw)}catch(e){} $('L').classList.add('hide'); $('A').classList.remove('hide'); }
+$('lf').onsubmit=async e=>{e.preventDefault();$('le').textContent='';$('lb').textContent='Sprawdzam…';
+  try{await login($('pw').value)}catch(x){$('le').textContent=x.message==='denied'?'Złe hasło':'Błąd połączenia z bazą (czy uruchomiono visits.sql?)'} $('lb').textContent='Otwórz panel';};
+$('rf').onclick=()=>load().catch(()=>{}); $('geo').onclick=locate; $('q').oninput=render;
+$('lo').onclick=()=>{try{sessionStorage.removeItem('res_admin')}catch(e){} location.reload()};
+setInterval(()=>{if(PW&&document.visibilityState==='visible')load().catch(()=>{})},60000);
+try{const s=sessionStorage.getItem('res_admin'); if(s) login(s).catch(()=>sessionStorage.removeItem('res_admin'));}catch(e){}
+</script></body></html>
