@@ -101,3 +101,25 @@ grant execute on function public.visits_admin(text, text, int) to anon, authenti
 grant execute on function public.visit_fails_admin(text, text, int) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ===== 2026-12-05: kilka haseł – zapis, którym hasłem ktoś wszedł =====
+alter table public.visits add column if not exists pass_label text;
+drop function if exists public.visit_ping(uuid, text, int, text, text, text, text, text, text, text, text);
+create or replace function public.visit_ping(
+  p_sid uuid, p_project text, p_active int, p_room text,
+  p_ua text, p_device text, p_screen text, p_lang text, p_tz text, p_ref text, p_name text, p_label text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into visits (sid, project, ip, ua, device, screen, lang, tz, referrer, name, rooms, active_s, pings, pass_label)
+  values (p_sid, left(p_project, 40), res_req_ip(), left(p_ua, 300), left(p_device, 30), left(p_screen, 20),
+          left(p_lang, 20), left(p_tz, 60), left(p_ref, 300), nullif(left(p_name, 60), ''),
+          case when coalesce(p_room, '') = '' then '{}'::text[] else array[left(p_room, 40)] end,
+          greatest(0, least(coalesce(p_active, 0), 86400)), 1, nullif(left(p_label, 60), ''))
+  on conflict (sid) do update set
+    last_seen = now(), active_s = greatest(visits.active_s, least(coalesce(excluded.active_s, 0), 86400)),
+    pings = visits.pings + 1, name = coalesce(excluded.name, visits.name), pass_label = coalesce(excluded.pass_label, visits.pass_label),
+    rooms = case when coalesce(p_room, '') = '' or left(p_room, 40) = any(visits.rooms) then visits.rooms else array_append(visits.rooms, left(p_room, 40)) end;
+end $$;
+revoke all on function public.visit_ping(uuid, text, int, text, text, text, text, text, text, text, text, text) from public;
+grant execute on function public.visit_ping(uuid, text, int, text, text, text, text, text, text, text, text, text) to anon, authenticated;
+notify pgrst, 'reload schema';
